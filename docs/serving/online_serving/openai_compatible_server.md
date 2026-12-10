@@ -100,6 +100,32 @@ completion = client.chat.completions.create(
 )
 ```
 
+## HTTP compression
+
+To accept compressed requests and compress buffered responses on the Python server,
+install [starlette-native-compression](https://pypi.org/project/starlette-native-compression/)
+in the vLLM environment and load it with `--middleware`:
+
+```bash
+uv pip install starlette-native-compression
+vllm serve Qwen/Qwen3-0.6B --middleware starlette_native_compression.CompressionMiddleware
+```
+
+Set `Content-Encoding` to the encoding of the request body (`zstd`, `br`, or
+`gzip`). Clients can independently advertise response encodings with
+`Accept-Encoding`. For example, send a gzip-compressed prompt and let curl
+negotiate and decode the response:
+
+```bash
+printf '%s' '{"model":"Qwen/Qwen3-0.6B","prompt":"Hello","max_tokens":1}' |
+  gzip -c | curl --fail-with-body --compressed http://localhost:8000/v1/completions \
+    -H 'Content-Type: application/json' -H 'Content-Encoding: gzip' --data-binary @-
+```
+
+The middleware passes streaming responses through, including server-sent events.
+Custom middleware runs before vLLM's API-key check. To authenticate clients before
+decompressing request bodies, enforce authentication at the reverse proxy.
+
 ## Extra HTTP Headers
 
 The `X-Request-Id` HTTP request header can be enabled with
